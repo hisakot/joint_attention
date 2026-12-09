@@ -120,7 +120,7 @@ def main():
     test_data = dataset.Dataset(test_data_dir,
                                 img_height=img_height, img_width=img_width, ch=in_ch,
                                 seq_len=seq_len, transform=None, is_train=False,
-                                inf_rotate=90)
+                                inf_rotate=int(args.yaw))
     test_dataloader = DataLoader(test_data, batch_size=1,
                                  shuffle=False, num_workers=1)
     test(test_dataloader, model, loss_function, device, int(args.yaw))
