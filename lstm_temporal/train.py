@@ -5,6 +5,7 @@ import os
 import random
 import time
 from tqdm import tqdm
+from thop import  profile
 
 import numpy as np
 
@@ -111,10 +112,12 @@ def train(train_dataloader, net, loss_functions, optimizer, device):
             pass
 
     # return total_loss / len(train_dataloader)
-    return [total_loss / len(train_dataloader),
+    return [total_loss / len(train_dataloader),]
+    '''
             cos_total.item() / len(train_dataloader),
             kl_total.item() / len(train_dataloader),
             ssim_total.item() / len(train_dataloader)]
+    '''
 
 def evaluate(val_dataloader, net, loss_functions, device):
     net.eval()
@@ -183,10 +186,12 @@ def evaluate(val_dataloader, net, loss_functions, device):
                 pass
 
     # return total_loss / len(val_dataloader)
-    return [total_loss / len(val_dataloader),
+    return [total_loss / len(val_dataloader),]
+    '''
             cos_total.item() / len(val_dataloader),
             kl_total.item() / len(val_dataloader),
             ssim_total.item() / len(val_dataloader)]
+    '''
 
 def test(test_dataloader, net, loss_functions, device):
     net.eval()
@@ -423,6 +428,12 @@ def main():
         print("---------- Use CPU ----------")
     net.to(device)
 
+    # FLOPs
+    dummy_input = torch.randn(batch_size, seq_len, in_ch, img_height, img_width, device=device)
+    flops, params = profile(net, inputs=(dummy_input, ), verbose=False)
+    print(f"FLOPS: {flops/1e9:.2f} GFLOPs")
+    print(f"Params: {params/1e6:.2f} M")
+
     # parameters
     total_params = sum(p.numel() for p in net.parameters())
     trainable_params = sum(p.numel() for p in net.parameters() if p.requires_grad)
@@ -432,7 +443,7 @@ def main():
 
     # loss_function = nn.CrossEntropyLoss()
     # loss_functions = ["MSE", "MAE", "cos_similarity", "KLDiv", "combined_loss", "SSIM"]
-    loss_functions = ["cos_similarity", "KLDiv", "SSIM"]
+    loss_functions = ["MSE"] #["cos_similarity", "KLDiv", "SSIM"]
     # optimizer = optim.SGD(net.parameters(), lr=lr)
     optimizer = optim.AdamW(net.parameters(), lr=lr, weight_decay=1e-3)
     scheduler = lr_scheduler.StepLR(optimizer, step_size=20, gamma=0.9)

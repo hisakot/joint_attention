@@ -102,7 +102,10 @@ for i, pred_path in tqdm(enumerate(pred_paths), total=len(pred_paths)):
             pred_pix += 1
         if gt_iou_flat[j] != 0 and pred_iou_flat[j] != 0:
             both_pix += 1
-    iou += both_pix / (gt_pix + pred_pix - both_pix)
+    try:
+        iou += both_pix / (gt_pix + pred_pix - both_pix)
+    except:
+        iou += both_pix
 
 
     # concat image
@@ -232,6 +235,7 @@ for i, pred_path in tqdm(enumerate(pred_paths), total=len(pred_paths)):
     roc_auc = auc(fpr, tpr)
     auc_sum += roc_auc
 
+    '''
     plt.figure(figsize=(8, 6))
     plt.plot(fpr, tpr, color='darkorange', lw=2, label=f'ROC curve (area = {roc_auc:.2f})')
     plt.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
@@ -242,6 +246,7 @@ for i, pred_path in tqdm(enumerate(pred_paths), total=len(pred_paths)):
     plt.title('ROC Curve')
     plt.legend(loc="lower right")
     plt.savefig('data/pred/roc/' + str(i).zfill(6) + '.png')
+    '''
 
     cv2.imwrite('data/pred/result_color/' + str(i).zfill(6) + '.png', result)
    

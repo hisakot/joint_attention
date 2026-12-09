@@ -732,17 +732,18 @@ class SwinTransformerSys(nn.Module):
 
     # Encoder and Bottleneck
     def forward_features(self, x):
-        x = self.patch_embed(x)
+        x = self.patch_embed(x) # (2, 5, 320, 640) -> (2, 51200, 48)
         if self.ape:
             x = x + self.absolute_pos_embed
-        x = self.pos_drop(x)
+        x = self.pos_drop(x) # (2, 51200, 48)
         x_downsample = []
 
         for layer in self.layers:
+            # (2, 12800, 96) -> (2, 3200, 192) -> (2, 800, 384) -> (2, 800, 384)
             x_downsample.append(x)
             x = layer(x)
 
-        x = self.norm(x)  # B L C
+        x = self.norm(x)  # B L C (2, 800, 384)
 
         return x, x_downsample
 
@@ -752,13 +753,13 @@ class SwinTransformerSys(nn.Module):
             # x = layer_up(x) # TODO no skip connection ver
             # if inx == 0 or inx > 1:
             if inx == 0: # TODO original condition
-                x = layer_up(x)
+                x = layer_up(x) # (2, 3200, 192)
             else:
-                x = torch.cat([x, x_downsample[3 - inx]], -1)
-                x = self.concat_back_dim[inx](x)
-                x = layer_up(x)
+                x = torch.cat([x, x_downsample[3 - inx]], -1) # (2, 3200, 384)->(2, 12800, 192)->(2, 51200, 96)
+                x = self.concat_back_dim[inx](x) # (2, 3200, 192)->(2, 12800,96)->(2, 51200, 48)
+                x = layer_up(x) # (2, 12800, 96)->(2, 51200, 48)->(2, 51200, 48)
 
-        x = self.norm_up(x)  # B L C
+        x = self.norm_up(x)  # B L C (2, 51200, 48)
 
         return x
 
@@ -767,37 +768,38 @@ class SwinTransformerSys(nn.Module):
         B, L, C = x.shape
         assert L == H * W, "input features has wrong size"
 
+        # x: (2, 51200, 48)
         if self.final_upsample == "expand_first":
-            x = self.up(x)
-            x = x.view(B, 4 * H, 4 * W, -1)
-            x = x.permute(0, 3, 1, 2)  # B,C,H,W
-            x = self.output(x)
+            x = self.up(x) # (2, 819200, 48)
+            x = x.view(B, 4 * H, 4 * W, -1) # (2, 640, 1280, 48)
+            x = x.permute(0, 3, 1, 2)  # B,C,H,W (2, 48, 640, 1280)
+            x = self.output(x) # (2, 1, 640, 1280)
 
         return x
 
     def forward(self, x):
-        B, seq_len, C, H, W = x.shape
+        B, seq_len, C, H, W = x.shape # (2, 2, 5, 320, 640)
         x_list = []
         x_downsample_list = []
         for seq in range(seq_len):
             inp = x[:, seq, :, :, :] 
-            inp = inp.view(B, C, H, W)
-            inp, inp_downsample = self.forward_features(inp) # (B, 200, 768)
+            inp = inp.view(B, C, H, W) # (2, 5, 320, 640)
+            inp, inp_downsample = self.forward_features(inp) # (B, 800, 384) , len:4
             x_list.append(inp)
             x_downsample_list.append(inp_downsample)
 
-        lstm_inp = torch.stack(x_list, dim=1) # (B, seq_len, 200, 768)
-        lstm_inp = lstm_inp.permute(0, 2, 1, 3) # (B, 200, seq_len, 768)
+        lstm_inp = torch.stack(x_list, dim=1) # (B, seq_len, 800, 384)
+        lstm_inp = lstm_inp.permute(0, 2, 1, 3) # (B, 800, seq_len, 384)
         B, P, seq_len, feat_dim = lstm_inp.shape
-        lstm_inp = lstm_inp.reshape(B * P, seq_len, feat_dim) # (B*200, seq_len, 768)
+        lstm_inp = lstm_inp.reshape(B * P, seq_len, feat_dim) # (B*800, seq_len, 384)
 
-        lstm_feat, _ = self.lstm(lstm_inp) # (B*200, seq_len, 768)
-        lstm_feat = lstm_feat[:, -1] # using the last time step
+        lstm_feat, _ = self.lstm(lstm_inp) # (B*800, seq_len, 384)
+        lstm_feat = lstm_feat[:, -1] # using the last time step (B*800, 384)
 
-        lstm_feat = lstm_feat.view(B, P, -1) # (B, 200, 768)
-        out = self.forward_up_features(lstm_feat, x_downsample_list[-1]) # (B, 12800, 96)
-        out = self.up_x4(out)
-        out = F.interpolate(out, size=(H, W), mode='bilinear')
+        lstm_feat = lstm_feat.view(B, P, -1) # (B, 800, 384)
+        out = self.forward_up_features(lstm_feat, x_downsample_list[-1]) # (B, 51200, 48)
+        out = self.up_x4(out) # (B, 1, 640, 1280)
+        out = F.interpolate(out, size=(H, W), mode='bilinear') # (B, 1, 320, 640)
 
         return out
 
