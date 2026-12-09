@@ -62,6 +62,7 @@ def test(test_dataloader, model, loss_function, device, yaw):
                 pred = pred.astype(np.uint8)
                 pred = cv2.resize(pred, (640, 320))
                 # rotation (reverse)
+                # rotation of saved image is reset to run eval_result.py
                 map_x, map_y = dataset.rotate_omni_img(320, 640, 0, 0, -yaw)
                 pred = cv2.remap(pred, map_x.astype(np.float32), map_y.astype(np.float32),
                                  interpolation=cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)
