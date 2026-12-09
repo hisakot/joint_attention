@@ -443,7 +443,8 @@ def main():
 
     # loss_function = nn.CrossEntropyLoss()
     # loss_functions = ["MSE", "MAE", "cos_similarity", "KLDiv", "combined_loss", "SSIM"]
-    loss_functions = ["MSE"] #["cos_similarity", "KLDiv", "SSIM"]
+    loss_functions = ["cos_similarity", "KLDiv", "SSIM"]
+    # loss_functions = ["MSE"]
     # optimizer = optim.SGD(net.parameters(), lr=lr)
     optimizer = optim.AdamW(net.parameters(), lr=lr, weight_decay=1e-3)
     scheduler = lr_scheduler.StepLR(optimizer, step_size=20, gamma=0.9)
@@ -461,13 +462,16 @@ def main():
 
     train_data = dataset.Dataset(train_data_dir,
                                  img_height=img_height, img_width=img_width, ch=in_ch,
-                                 seq_len=seq_len, transform=None, is_train=True)
+                                 seq_len=seq_len, transform=None, is_train=True,
+                                 inf_rotate=0)
     val_data = dataset.Dataset(val_data_dir,
                                img_height=img_height, img_width=img_width, ch=in_ch,
-                               seq_len=seq_len, transform=None, is_train=False)
+                               seq_len=seq_len, transform=None, is_train=False,
+                               inf_rotate=0)
     test_data = dataset.Dataset(test_data_dir,
                                 img_height=img_height, img_width=img_width, ch=in_ch,
-                                seq_len=seq_len, transform=None, is_train=False)
+                                seq_len=seq_len, transform=None, is_train=False,
+                                inf_rotate=0)
 
     train_dataloader = DataLoader(train_data, batch_size=batch_size,
                                   shuffle=False, num_workers=num_cpu) # FIXME shuffle

@@ -23,7 +23,7 @@ import PJAE_conv
 import transGan
 import swin_unet
 
-def test(test_dataloader, model, loss_function, device):
+def test(test_dataloader, model, loss_function, device, yaw):
     model.eval()
     total_loss = 0
 
@@ -60,8 +60,13 @@ def test(test_dataloader, model, loss_function, device):
                 pred = np.transpose(pred, (1, 2, 0))
                 pred *= 255.
                 pred = pred.astype(np.uint8)
-                # pred = cv2.applyColorMap(pred, cv2.COLORMAP_JET)
                 pred = cv2.resize(pred, (640, 320))
+                # rotation (reverse)
+                map_x, map_y = dataset.rotate_omni_img(320, 640, 0, 0, -yaw)
+                pred = cv2.remap(pred, map_x.astype(np.float32), map_y.astype(np.float32),
+                                 interpolation=cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)
+
+                # pred = cv2.applyColorMap(pred, cv2.COLORMAP_JET)
                 cv2.imwrite("data/pred/result_hm/" + str(i).zfill(6) + ".png", pred)
                 pbar.update()
 
@@ -69,6 +74,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Process some integers")
     parser.add_argument("--model", required=True, help="Write model path")
+    parser.add_argument("--yaw", required=True, help="Write rotation degree of yaw")
     args = parser.parse_args()
 
     cfg = config.Config()
@@ -112,10 +118,11 @@ def main():
 
     test_data = dataset.Dataset(test_data_dir,
                                 img_height=img_height, img_width=img_width, ch=in_ch,
-                                seq_len=seq_len, transform=None, is_train=False)
+                                seq_len=seq_len, transform=None, is_train=False,
+                                inf_rotate=90)
     test_dataloader = DataLoader(test_data, batch_size=1,
                                  shuffle=False, num_workers=1)
-    test(test_dataloader, model, loss_function, device)
+    test(test_dataloader, model, loss_function, device, int(args.yaw))
 
 if __name__ == "__main__":
     main()

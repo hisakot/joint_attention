@@ -13,10 +13,11 @@ from torch.utils.data import Dataset
 import config
 
 class Dataset(Dataset):
-    def __init__(self, data_dir, img_height, img_width, ch=3, seq_len=10, transform=None, is_train=True):
+    def __init__(self, data_dir, img_height, img_width, ch=3, seq_len=10, transform=None, is_train=True, inf_rotate=None):
         self.data_dir = data_dir
         self.transform = transform
         self.is_train = is_train
+        self.inf_rotate = inf_rotate
         self.mmpose = []
         self.targets = []
         self.img_paths = []
@@ -60,7 +61,7 @@ class Dataset(Dataset):
         else:
             roll = random.uniform(0, 0) # FIXME if need, change angular range
             pitch = random.uniform(0, 0) # FIXME if need, change angular range
-            yaw = random.uniform(0, 0)
+            yaw = self.inf_rotate
         map_x, map_y = rotate_omni_img(self.H, self.W, roll, pitch, yaw)
 
         # inputs
@@ -203,8 +204,8 @@ class Dataset(Dataset):
                     data = self.transform(data)
                 '''
 
-                # one_seq = np.concatenate([img], axis=0) # TODO to modify in_ch
-                one_seq = np.concatenate([img, kptmap, gazecone_map], axis=0) # TODO to modify in_ch
+                one_seq = np.concatenate([kptmap, gazecone_map], axis=0) # TODO to modify in_ch
+                # one_seq = np.concatenate([img, kptmap, gazecone_map], axis=0) # TODO to modify in_ch
                 inputs.append(one_seq)
             except IndexError:
                 one_seq = np.zeros((self.ch, self.H, self.W))
